@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Photo Booth">
+<title>Photo Booth</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Limelight&family=Josefin+Sans:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --velvet:#8e1620; --velvet-dark:#4a070d; --velvet-light:#b3252f;
+    --cream:#f6e9cc; --cream-dark:#dcc79b; --ink:#2a1612;
+    --brass:#d9a441; --bulb:#ffe9a8; --red:#c8242f;
+    --display:"Limelight", "Didot", Georgia, serif;
+    --body:"Josefin Sans", "Futura", "Avenir Next", sans-serif;
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; }
+  body {
+    font-family:var(--body); font-weight:600; color:var(--ink);
+    background:var(--velvet-dark); overflow:hidden;
+    -webkit-user-select:none; user-select:none;
+  }
+
+  /* Curtains */
+  .curtain {
+    position:fixed; top:0; bottom:9vh; width:50.5%;
+    background:
+      linear-gradient(to bottom, rgba(0,0,0,.45), transparent 22%, transparent 75%, rgba(0,0,0,.5)),
+      repeating-linear-gradient(to right,
+        var(--velvet-dark) 0, var(--velvet) 18px, var(--velvet-light) 32px,
+        var(--velvet) 46px, var(--velvet-dark) 64px);
+    transition:transform .9s cubic-bezier(.6,0,.2,1);
+  }
+  .curtain.left { left:0; }
+  .curtain.right { right:0; }
+  body.open .curtain.left { transform:translateX(-72%); }
+  body.open .curtain.right { transform:translateX(72%); }
+  .backdrop { position:fixed; inset:0; background:radial-gradient(circle at 50% 40%, #5b3a2c, #1d0f0b 75%); }
+  .floor {
+    position:fixed; left:0; right:0; bottom:0; height:9vh; border-top:6px solid var(--brass);
+    background:repeating-conic-gradient(#1b1210 0 25%, var(--cream) 0 50%) 0 0 / 9vh 9vh;
+  }
+
+  .booth {
+    position:relative; height:100%; display:flex; flex-direction:column; align-items:center;
+    padding:calc(env(safe-area-inset-top) + 2.5vh) 20px 11vh; gap:2.5vh;
+  }
+
+  /* Marquee sign */
+  .sign {
+    flex:none; background:var(--red); border:5px solid var(--brass); border-radius:18px;
+    padding:8px 14px; box-shadow:0 10px 24px rgba(0,0,0,.5); text-align:center;
+  }
+  .sign h1 {
+    font-family:var(--display); font-weight:400; color:var(--cream); margin:0;
+    font-size:clamp(34px, 7.5vh, 76px); line-height:1.15; padding:4px 18px;
+    text-shadow:0 3px 0 var(--velvet-dark);
+  }
+  .bulbs { display:flex; justify-content:space-between; }
+  .bulbs i { width:11px; height:11px; border-radius:50%; background:var(--bulb); box-shadow:0 0 9px 2px rgba(255,215,110,.85); animation:blink 1.4s infinite steps(1); }
+  .bulbs i:nth-child(even) { animation-delay:.7s; }
+  @keyframes blink { 50% { background:#a8782f; box-shadow:none; } }
+
+  .screen { display:none; flex:1; min-height:0; width:100%; flex-direction:column; align-items:center; justify-content:center; gap:2.2vh; }
+  .screen.active { display:flex; }
+
+  /* Start panel */
+  .panel {
+    background:var(--cream); border:5px solid var(--brass); border-radius:22px; padding:30px 34px;
+    width:min(440px, 90vw); text-align:center; box-shadow:0 16px 40px rgba(0,0,0,.55);
+    display:flex; flex-direction:column; align-items:center; gap:22px;
+  }
+  .panel p { margin:0; font-size:21px; line-height:1.4; }
+  .films { display:flex; width:100%; border:3px solid var(--ink); border-radius:12px; overflow:hidden; }
+  .films label { flex:1; position:relative; }
+  .films label + label { border-left:3px solid var(--ink); }
+  .films input { position:absolute; opacity:0; inset:0; width:100%; height:100%; margin:0; }
+  .films span { display:block; padding:16px 4px 12px; font-size:18px; }
+  .films input:checked + span { background:var(--ink); color:var(--cream); }
+  .films input:focus-visible + span { outline:3px solid var(--red); outline-offset:-6px; }
+
+  .push {
+    width:158px; height:158px; border-radius:50%; border:9px solid var(--brass); cursor:pointer;
+    background:radial-gradient(circle at 38% 30%, #ee5a5f, var(--red) 50%, #8d141d);
+    color:var(--cream); font-family:var(--display); font-size:32px;
+    box-shadow:0 9px 0 #8a6220, 0 16px 24px rgba(0,0,0,.4);
+  }
+  .push:active { transform:translateY(7px); box-shadow:0 2px 0 #8a6220; }
+
+  .btn {
+    font-family:var(--body); font-weight:700; font-size:19px; padding:16px 26px 12px; border-radius:12px; cursor:pointer;
+    border:3px solid var(--brass); background:var(--cream); color:var(--ink); box-shadow:0 5px 0 #8a6220;
+  }
+  .btn.primary { background:var(--red); color:var(--cream); }
+  .btn:active { transform:translateY(4px); box-shadow:0 1px 0 #8a6220; }
+  .btn:disabled { opacity:.45; }
+  .row { display:flex; gap:14px; flex-wrap:wrap; justify-content:center; }
+  .status { color:var(--cream); font-size:21px; text-align:center; max-width:90vw; min-height:26px; text-shadow:0 2px 4px #000; }
+  .status:empty { min-height:0; }
+
+  /* Camera window */
+  .frame {
+    position:relative; width:min(86vw, 62vh); aspect-ratio:4/3; background:#000; overflow:hidden;
+    border:12px solid var(--cream); border-radius:20px; outline:5px solid var(--brass);
+    box-shadow:0 18px 44px rgba(0,0,0,.6);
+  }
+  video { width:100%; height:100%; object-fit:cover; transform:scaleX(-1); display:block; }
+  video.vintage { filter:grayscale(1) sepia(.35) contrast(1.12); }
+  video.bw { filter:grayscale(1) contrast(1.12); }
+  .overlay {
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-family:var(--display); font-size:min(34vw, 25vh); color:var(--cream); text-shadow:0 5px 0 var(--red), 0 8px 24px #000;
+  }
+  .overlay.hidden { display:none; }
+  .flash { position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; transition:opacity .25s; }
+  .flash.on { opacity:1; transition:none; }
+  .lamps { display:flex; gap:18px; }
+  .lamps i { width:26px; height:26px; border-radius:50%; background:#54301f; border:4px solid var(--brass); }
+  .lamps i.lit { background:var(--bulb); box-shadow:0 0 18px 5px rgba(255,215,110,.8); }
+
+  /* Print delivery */
+  .slot { flex:none; width:min(76vw, 47vh); height:18px; border-radius:9px; background:#120806; border:4px solid var(--brass); position:relative; z-index:2; }
+  .chute { overflow:hidden; margin-top:calc(-2.2vh - 9px); padding:0 24px 24px; }
+  #sheetImg { display:block; height:min(54vh, 112vw); width:auto; box-shadow:0 10px 24px rgba(0,0,0,.6); }
+  #review.active #sheetImg { animation:deliver 2s cubic-bezier(.3,.1,.3,1) both; }
+  @keyframes deliver { from { transform:translateY(-102%); } }
+
+  #shot, #printImg { display:none; }
+
+  @media (prefers-reduced-motion:reduce) {
+    .bulbs i, #review.active #sheetImg { animation:none; }
+    .curtain { transition:none; }
+  }
+
+  @page { size:4in 6in; margin:0; }
+  @media print {
+    html, body { background:#fff; height:auto; overflow:visible; }
+    body > *:not(#printImg) { display:none !important; }
+    #printImg { display:block; width:100%; height:auto; max-height:100vh; object-fit:contain; }
+  }
+</style>
+</head>
+<body>
+
+<div class="backdrop"></div>
+<div class="curtain left"></div>
+<div class="curtain right"></div>
+<div class="floor"></div>
+
+<main class="booth">
+  <header class="sign">
+    <div class="bulbs"></div>
+    <h1>Photo Booth</h1>
+    <div class="bulbs"></div>
+  </header>
+
+  <section id="start" class="screen active">
+    <div class="panel">
+      <p>4 poses, 2 matching strips</p>
+      <div class="films" role="radiogroup" aria-label="Film">
+        <label><input type="radio" name="film" value="vintage" checked><span>Vintage</span></label>
+        <label><input type="radio" name="film" value="bw"><span>B&amp;W</span></label>
+        <label><input type="radio" name="film" value="color"><span>Color</span></label>
+      </div>
+      <button class="push" id="startBtn">Start</button>
+    </div>
+  </section>
+
+  <section id="capture" class="screen">
+    <div class="frame">
+      <video id="video" autoplay playsinline muted></video>
+      <div id="count" class="overlay hidden"></div>
+      <div id="flash" class="flash"></div>
+    </div>
+    <div class="lamps" id="lamps"><i></i><i></i><i></i><i></i></div>
+    <div class="status" id="status"></div>
+    <div class="row">
+      <button class="btn primary" id="takeBtn" disabled>Take photos</button>
+      <button class="btn" id="cancelBtn">Cancel</button>
+    </div>
+  </section>
+
+  <section id="review" class="screen">
+    <div class="slot"></div>
+    <div class="chute"><img id="sheetImg" alt="Your two photo strips"></div>
+    <div class="row">
+      <button class="btn primary" id="printBtn">Print</button>
+      <button class="btn" id="saveBtn">Save or share</button>
+      <button class="btn" id="retakeBtn">Retake</button>
+      <button class="btn" id="doneBtn">Done</button>
+    </div>
+    <div class="status" id="reviewStatus"></div>
+  </section>
+</main>
+
+<img id="printImg" alt="">
+<canvas id="shot" width="540" height="405"></canvas>
+
+<script>
+  const SHOTS = 4;
+  const CELL_W = 540, CELL_H = 405;      // one photo (4:3)
+  const SHEET_W = 1200, SHEET_H = 1800;  // 4x6 inches at 300 dpi
+  const STRIP_W = 600, PAD = 30, TOP = 24, GAP = 14;
+
+  const $ = id => document.getElementById(id);
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const film = () => document.querySelector('input[name=film]:checked').value;
+  let stream = null;
+  let sheetFile = null;
+
+  document.querySelectorAll('.bulbs').forEach(b => { b.innerHTML = '<i></i>'.repeat(14); });
+
+  function show(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+    document.body.classList.toggle('open', id !== 'start');
+  }
+
+  function stopCamera() {
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  }
+
+  async function openBooth() {
+    stopCamera();
+    show('capture');
+    document.querySelectorAll('#lamps i').forEach(l => l.classList.remove('lit'));
+    $('video').className = film();
+    $('takeBtn').disabled = true;
+    $('status').textContent = 'Warming up the camera...';
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false
+      });
+      if (!$('capture').classList.contains('active')) { s.getTracks().forEach(t => t.stop()); return; }
+      stream = s;
+      $('video').srcObject = s;
+      await $('video').play();
+      $('status').textContent = 'Strike a pose!';
+      $('takeBtn').disabled = false;
+    } catch (err) {
+      $('status').textContent = 'The camera is blocked. In iPad Settings, open Safari, then Camera, and choose Allow.';
+    }
+  }
+
+  // Colors are changed pixel by pixel so it works on older iPads too.
+  function develop(ctx, mode) {
+    if (mode === 'color') return;
+    const d = ctx.getImageData(0, 0, CELL_W, CELL_H), p = d.data;
+    for (let i = 0; i < p.length; i += 4) {
+      let g = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2];
+      g = Math.max(0, Math.min(255, (g - 128) * 1.12 + 128));
+      if (mode === 'vintage') { p[i] = g * 1.05 + 6; p[i + 1] = g * 0.98 + 3; p[i + 2] = g * 0.86; }
+      else { p[i] = p[i + 1] = p[i + 2] = g; }
+    }
+    ctx.putImageData(d, 0, 0);
+  }
+
+  function grab() {
+    const v = $('video'), c = $('shot'), ctx = c.getContext('2d');
+    const vw = v.videoWidth, vh = v.videoHeight, ratio = CELL_W / CELL_H;
+    let sw = vw, sh = vw / ratio;
+    if (sh > vh) { sh = vh; sw = vh * ratio; }
+    ctx.save();
+    ctx.translate(CELL_W, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, CELL_W, CELL_H);
+    ctx.restore();
+    develop(ctx, film());
+    const copy = document.createElement('canvas');
+    copy.width = CELL_W; copy.height = CELL_H;
+    copy.getContext('2d').drawImage(c, 0, 0);
+    return copy;
+  }
+
+  async function takePhotos() {
+    const photos = [], lamps = document.querySelectorAll('#lamps i');
+    $('takeBtn').disabled = $('cancelBtn').disabled = true;
+    try {
+      for (let i = 0; i < SHOTS; i++) {
+        $('status').textContent = `Pose ${i + 1} of ${SHOTS}`;
+        $('count').classList.remove('hidden');
+        for (let n = 3; n > 0; n--) { $('count').textContent = n; await sleep(1000); }
+        $('count').classList.add('hidden');
+        photos.push(grab());
+        $('flash').classList.add('on');
+        await sleep(120);
+        $('flash').classList.remove('on');
+        lamps[i].classList.add('lit');
+        await sleep(700);
+      }
+      stopCamera();
+      const sheet = buildSheet(photos);
+      const url = sheet.toDataURL('image/jpeg', 0.95);
+      const blob = await new Promise(r => sheet.toBlob(r, 'image/jpeg', 0.95));
+      sheetFile = new File([blob], 'photo-strips.jpg', { type: 'image/jpeg' });
+      $('sheetImg').src = $('printImg').src = url;
+      $('reviewStatus').textContent = '';
+      show('review');
+    } finally {
+      $('cancelBtn').disabled = false;
+    }
+  }
+
+  // The same strip twice, side by side, on one 4x6 sheet.
+  function buildSheet(photos) {
+    const c = document.createElement('canvas');
+    c.width = SHEET_W; c.height = SHEET_H;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, SHEET_W, SHEET_H);
+    const date = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    for (const x of [0, STRIP_W]) {
+      photos.forEach((p, i) => ctx.drawImage(p, x + PAD, TOP + i * (CELL_H + GAP)));
+      ctx.fillStyle = '#2a1612';
+      ctx.font = '40px Limelight, Didot, Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(date, x + STRIP_W / 2, SHEET_H - 50);
+    }
+    ctx.setLineDash([12, 10]);
+    ctx.strokeStyle = '#ccc';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(STRIP_W, 0); ctx.lineTo(STRIP_W, SHEET_H); ctx.stroke();
+    return c;
+  }
+
+  $('startBtn').onclick = openBooth;
+  $('retakeBtn').onclick = openBooth;
+  $('takeBtn').onclick = takePhotos;
+  $('cancelBtn').onclick = $('doneBtn').onclick = () => { stopCamera(); show('start'); };
+  $('printBtn').onclick = () => window.print();
+  $('saveBtn').onclick = async () => {
+    if (navigator.canShare && navigator.canShare({ files: [sheetFile] })) {
+      try { await navigator.share({ files: [sheetFile] }); return; }
+      catch (e) { if (e.name === 'AbortError') return; }
+    }
+    $('reviewStatus').textContent = 'Press and hold the picture, then tap Save to Photos.';
+  };
+</script>
+</body>
+</html>
